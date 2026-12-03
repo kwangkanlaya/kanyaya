@@ -1,6 +1,13 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useState } from "react";
+import {
+  Suspense,
+  useEffect,
+  useMemo,
+  useState,
+  type KeyboardEvent,
+} from "react";
+import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient, isSupabaseConfigured } from "./client";
 import type { PlaceRow } from "./database.types";
@@ -22,6 +29,79 @@ const navigation = [
   { name: "รายการโปรด", icon: "♡" },
   { name: "บัญชี", icon: "♙" },
 ];
+
+type PlaceCardProps = {
+  place: Place;
+  saved: boolean;
+  pending: boolean;
+  disabled: boolean;
+  onToggleFavorite: (id: number) => void;
+  onSelect: (place: Place) => void;
+};
+
+function PlaceCard({
+  place,
+  saved,
+  pending,
+  disabled,
+  onToggleFavorite,
+  onSelect,
+}: PlaceCardProps) {
+  function openOnKeyboard(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      onSelect(place);
+    }
+  }
+
+  return (
+    <article className="place-card">
+      <div
+        className="place-image"
+        role="button"
+        tabIndex={0}
+        aria-label={`ดูรายละเอียด ${place.name}`}
+        onClick={() => onSelect(place)}
+        onKeyDown={openOnKeyboard}
+      >
+        <Image
+          src={place.image}
+          alt={place.name}
+          fill
+          sizes="(max-width: 600px) 100vw, (max-width: 1100px) 50vw, 33vw"
+          unoptimized
+        />
+        <span className="category-label">{place.category}</span>
+      </div>
+
+      <button
+        className={`heart ${saved ? "liked" : ""}`}
+        onClick={() => onToggleFavorite(place.id)}
+        aria-label={saved ? "นำออกจากรายการโปรด" : "เพิ่มรายการโปรด"}
+        aria-pressed={saved}
+        disabled={disabled || pending}
+      >
+        {saved ? "♥" : "♡"}
+      </button>
+
+      <div
+        className="place-info"
+        role="button"
+        tabIndex={0}
+        aria-label={`ดูรายละเอียด ${place.name}`}
+        onClick={() => onSelect(place)}
+        onKeyDown={openOnKeyboard}
+      >
+        <h3>{place.name}</h3>
+        <p>📍 {place.location}</p>
+        <div className="rating">
+          ★ {place.rating.toFixed(1)}
+          <span>แนะนำ</span>
+        </div>
+      </div>
+    </article>
+  );
+}
 
 function HomeContent() {
   const router = useRouter();
@@ -51,6 +131,7 @@ function HomeContent() {
   const [dataError, setDataError] = useState("");
   const [favoriteError, setFavoriteError] = useState("");
   const [dataLoading, setDataLoading] = useState(true);
+  const [loadAttempt, setLoadAttempt] = useState(0);
 
   function navigate(nextPage: string, nextCategory = "ทั้งหมด") {
     const params = new URLSearchParams();
@@ -80,10 +161,16 @@ function HomeContent() {
   useEffect(() => {
     const client = supabase;
     if (!client) {
+      setDataError(
+        "ไม่พบการตั้งค่า Supabase กรุณาตรวจสอบ NEXT_PUBLIC_SUPABASE_URL และ NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
+      );
+      setDataLoading(false);
       return;
     }
 
     let active = true;
+    setDataLoading(true);
+    setDataError("");
 
     async function loadData(client: NonNullable<typeof supabase>) {
       const { data: userData, error: userError } = await client.auth.getUser();
@@ -143,7 +230,13 @@ function HomeContent() {
     return () => {
       active = false;
     };
-  }, [supabase, router]);
+  }, [supabase, router, loadAttempt]);
+
+  function retryDataLoad() {
+    setDataError("");
+    setDataLoading(true);
+    setLoadAttempt((attempt) => attempt + 1);
+  }
 
   async function toggleFavorite(id: number) {
     if (!supabase || !userId) {
@@ -235,46 +328,6 @@ function HomeContent() {
     }
   }
 
-  function Card({ place }: { place: Place }) {
-    const saved = favorites.includes(place.id);
-
-    return (
-      <article className="place-card">
-        <div
-          className="place-image"
-          onClick={() => setSelected(place)}
-        >
-          <img src={place.image} alt={place.name} />
-          <span className="category-label">
-            {place.category}
-          </span>
-        </div>
-
-        <button
-          className={`heart ${saved ? "liked" : ""}`}
-          onClick={() => void toggleFavorite(place.id)}
-          aria-label={saved ? "นำออกจากรายการโปรด" : "เพิ่มรายการโปรด"}
-          aria-pressed={saved}
-          disabled={dataLoading || !userId || pendingFavorites.includes(place.id)}
-        >
-          {saved ? "♥" : "♡"}
-        </button>
-
-        <div
-          className="place-info"
-          onClick={() => setSelected(place)}
-        >
-          <h3>{place.name}</h3>
-          <p>📍 {place.location}</p>
-          <div className="rating">
-            ★ {place.rating.toFixed(1)}
-            <span>แนะนำ</span>
-          </div>
-        </div>
-      </article>
-    );
-  }
-
   return (
     <main className="app">
       <div className="content">
@@ -298,9 +351,21 @@ function HomeContent() {
         </header>
 
         {dataError && (
-          <p className="auth-error" role="alert">
-            โหลดข้อมูลจาก Supabase ไม่สำเร็จ: {dataError}
-          </p>
+          <>
+            <p className="auth-error" role="alert">
+              โหลดข้อมูลจาก Supabase ไม่สำเร็จ: {dataError}
+            </p>
+            {supabase && (
+              <button
+                className="retry-button"
+                type="button"
+                onClick={retryDataLoad}
+                disabled={dataLoading}
+              >
+                {dataLoading ? "กำลังโหลด..." : "ลองโหลดอีกครั้ง"}
+              </button>
+            )}
+          </>
         )}
         {favoriteError && (
           <p className="auth-error" role="alert">
@@ -312,9 +377,13 @@ function HomeContent() {
         {page === "หน้าหลัก" && (
           <>
             <section className="hero">
-              <img
+              <Image
                 src="https://images.unsplash.com/photo-1548013146-72479768bada?w=1200"
                 alt="สถานที่ท่องเที่ยว"
+                fill
+                sizes="(max-width: 600px) 100vw, 760px"
+                unoptimized
+                preload
               />
 
               <div className="hero-shade" />
@@ -371,7 +440,15 @@ function HomeContent() {
                   <div className="empty">กำลังโหลดข้อมูลสถานที่...</div>
                 ) : dataError ? null : (
                   places.slice(0, 4).map((place) => (
-                    <Card key={place.id} place={place} />
+                    <PlaceCard
+                      key={place.id}
+                      place={place}
+                      saved={favorites.includes(place.id)}
+                      pending={pendingFavorites.includes(place.id)}
+                      disabled={dataLoading || !userId}
+                      onToggleFavorite={toggleFavorite}
+                      onSelect={setSelected}
+                    />
                   ))
                 )}
               </div>
@@ -439,7 +516,15 @@ function HomeContent() {
                 <div className="empty">กำลังโหลดข้อมูลสถานที่...</div>
               ) : dataError ? null : filteredPlaces.length > 0 ? (
                 filteredPlaces.map((place) => (
-                  <Card key={place.id} place={place} />
+                  <PlaceCard
+                    key={place.id}
+                    place={place}
+                    saved={favorites.includes(place.id)}
+                    pending={pendingFavorites.includes(place.id)}
+                    disabled={dataLoading || !userId}
+                    onToggleFavorite={toggleFavorite}
+                    onSelect={setSelected}
+                  />
                 ))
               ) : (
                 <div className="empty">
@@ -480,7 +565,15 @@ function HomeContent() {
                 <div className="empty">กำลังโหลดรายการโปรด...</div>
               ) : dataError ? null : favoritePlaces.length ? (
                 favoritePlaces.map((place) => (
-                  <Card key={place.id} place={place} />
+                  <PlaceCard
+                    key={place.id}
+                    place={place}
+                    saved={favorites.includes(place.id)}
+                    pending={pendingFavorites.includes(place.id)}
+                    disabled={dataLoading || !userId}
+                    onToggleFavorite={toggleFavorite}
+                    onSelect={setSelected}
+                  />
                 ))
               ) : (
                 <div className="empty">
@@ -573,9 +666,12 @@ function HomeContent() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="detail-image">
-              <img
+              <Image
                 src={selected.image}
                 alt={selected.name}
+                fill
+                sizes="(max-width: 600px) 100vw, 460px"
+                unoptimized
               />
 
               <button onClick={() => setSelected(null)}>
@@ -884,6 +980,12 @@ function HomeContent() {
           background: #e8eee7;
         }
 
+        .place-image:focus-visible,
+        .place-info:focus-visible {
+          outline: 2px solid #315c50;
+          outline-offset: -2px;
+        }
+
         .place-image img {
           width: 100%;
           height: 100%;
@@ -1121,6 +1223,21 @@ function HomeContent() {
           padding: 12px 20px;
           background: #315c50;
           color: white;
+        }
+
+        .retry-button {
+          margin: 10px 0 16px;
+          padding: 9px 14px;
+          border: 1px solid #dce5dc;
+          border-radius: 12px;
+          background: #ffffff;
+          color: #315c50;
+          font-size: 12px;
+        }
+
+        .retry-button:disabled {
+          cursor: wait;
+          opacity: 0.7;
         }
 
         /* PROFILE */
