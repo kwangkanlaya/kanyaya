@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { createClient } from "./client";
+import { createClient, isSupabaseConfigured } from "./client";
 
 type Place = {
   id: number;
@@ -113,7 +113,12 @@ const navigation = [
 function HomeContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const supabase = useMemo(() => createClient(), []);
+  const supabase = useMemo(() => {
+    if (typeof window === "undefined" || !isSupabaseConfigured) {
+      return null;
+    }
+    return createClient();
+  }, []);
   const pageParam = searchParams.get("page");
   const page = navigation.some((item) => item.name === pageParam)
     ? pageParam
@@ -172,21 +177,33 @@ function HomeContent() {
   }, []);
 
   useEffect(() => {
-    let active = true;
-
-    async function loadUser() {
-      const { data, error } = await supabase.auth.getUser();
-      if (!active) {
-        return;
-      }
-      if (error) {
-        setAccountError(error.message);
-        return;
-      }
-      setUserEmail(data.user?.email ?? "");
+    const client = supabase;
+    if (!client) {
+      return;
     }
 
-    void loadUser();
+    let active = true;
+
+    void client.auth
+      .getUser()
+      .then(({ data, error }) => {
+        if (!active) {
+          return;
+        }
+        if (error) {
+          setAccountError(error.message);
+          return;
+        }
+        setUserEmail(data.user?.email ?? "");
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setAccountError(
+            error instanceof Error ? error.message : "โหลดข้อมูลบัญชีไม่สำเร็จ",
+          );
+        }
+      });
+
     return () => {
       active = false;
     };
@@ -236,6 +253,11 @@ function HomeContent() {
 
   async function signOut() {
     setAccountError("");
+
+    if (!supabase) {
+      setAccountError("ระบบล็อกอินยังไม่ได้ตั้งค่า Supabase");
+      return;
+    }
 
     try {
       const { error } = await supabase.auth.signOut();

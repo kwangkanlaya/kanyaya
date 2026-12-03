@@ -2,11 +2,16 @@
 
 import { FormEvent, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { createClient } from "../client";
+import { createClient, isSupabaseConfigured } from "../client";
 
 export default function LoginPage() {
   const router = useRouter();
-  const supabase = useMemo(() => createClient(), []);
+  const supabase = useMemo(() => {
+    if (typeof window === "undefined" || !isSupabaseConfigured) {
+      return null;
+    }
+    return createClient();
+  }, []);
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -18,6 +23,12 @@ export default function LoginPage() {
     event.preventDefault();
     setErrorMessage("");
     setNotice("");
+
+    if (!supabase) {
+      setErrorMessage("ระบบล็อกอินยังไม่ได้ตั้งค่า Supabase");
+      return;
+    }
+
     setSubmitting(true);
 
     try {
@@ -76,6 +87,14 @@ export default function LoginPage() {
             : "สร้างบัญชีเพื่อใช้งานคู่มือท่องเที่ยวสุโขทัย"}
         </p>
 
+        {!isSupabaseConfigured && (
+          <p className="auth-error" role="alert">
+            ยังไม่ได้ตั้งค่า Supabase บน Vercel ให้เพิ่ม NEXT_PUBLIC_SUPABASE_URL
+            และ NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ใน Project Settings
+            แล้ว Deploy ใหม่
+          </p>
+        )}
+
         <form className="auth-form" onSubmit={handleSubmit}>
           <label className="auth-field" htmlFor="email">
             อีเมล
@@ -104,7 +123,11 @@ export default function LoginPage() {
             />
           </label>
 
-          <button className="auth-submit" type="submit" disabled={submitting}>
+          <button
+            className="auth-submit"
+            type="submit"
+            disabled={submitting || !isSupabaseConfigured}
+          >
             {submitting
               ? "กำลังดำเนินการ..."
               : mode === "login"

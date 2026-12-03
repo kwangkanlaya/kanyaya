@@ -2,6 +2,16 @@ import { type NextRequest, NextResponse } from "next/server";
 import { createClient } from "./app/middleware";
 
 export async function proxy(request: NextRequest) {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+
+  if (!supabaseUrl || !supabaseKey) {
+    if (request.nextUrl.pathname === "/login") {
+      return NextResponse.next();
+    }
+    return NextResponse.redirect(new URL("/login", request.url));
+  }
+
   const { supabase, supabaseResponse } = createClient(request);
   const { data, error } = await supabase.auth.getClaims();
 
