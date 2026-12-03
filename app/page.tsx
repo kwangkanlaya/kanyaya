@@ -116,11 +116,10 @@ function HomeContent() {
   const page = navigation.some((item) => item.name === pageParam)
     ? pageParam
     : "หน้าหลัก";
-  const [category, setCategory] = useState(
-    categories.some((item) => item.name === searchParams.get("category"))
-      ? searchParams.get("category") ?? "ทั้งหมด"
-      : "ทั้งหมด"
-  );
+  const categoryParam = searchParams.get("category");
+  const category = categories.some((item) => item.name === categoryParam)
+    ? categoryParam ?? "ทั้งหมด"
+    : "ทั้งหมด";
   const [search, setSearch] = useState("");
   const [favorites, setFavorites] = useState<number[]>([]);
   const [selected, setSelected] = useState<Place | null>(null);
@@ -136,6 +135,18 @@ function HomeContent() {
     const query = params.toString();
     router.push(query ? `/?${query}` : "/");
     window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function updateExploreCategory(nextCategory: string) {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("page", "สำรวจ");
+    if (nextCategory === "ทั้งหมด") {
+      params.delete("category");
+    } else {
+      params.set("category", nextCategory);
+    }
+
+    router.push(`/?${params.toString()}`, { scroll: false });
   }
 
   useEffect(() => {
@@ -194,7 +205,6 @@ function HomeContent() {
   );
 
   function goExplore(cat = "ทั้งหมด") {
-    setCategory(cat);
     setSearch("");
     navigate("สำรวจ", cat);
   }
@@ -369,7 +379,7 @@ function HomeContent() {
                   className={
                     category === item.name ? "active" : ""
                   }
-                  onClick={() => setCategory(item.name)}
+                  onClick={() => updateExploreCategory(item.name)}
                 >
                   {item.name}
                 </button>
@@ -395,7 +405,7 @@ function HomeContent() {
                   <button
                     onClick={() => {
                       setSearch("");
-                      setCategory("ทั้งหมด");
+                      updateExploreCategory("ทั้งหมด");
                     }}
                   >
                     ล้างการค้นหา
