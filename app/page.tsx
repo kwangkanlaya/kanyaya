@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 
 type Place = {
   id: number;
@@ -108,12 +109,34 @@ const navigation = [
   { name: "บัญชี", icon: "♙" },
 ];
 
-export default function Home() {
-  const [page, setPage] = useState("หน้าหลัก");
-  const [category, setCategory] = useState("ทั้งหมด");
+function HomeContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const pageParam = searchParams.get("page");
+  const page = navigation.some((item) => item.name === pageParam)
+    ? pageParam
+    : "หน้าหลัก";
+  const [category, setCategory] = useState(
+    categories.some((item) => item.name === searchParams.get("category"))
+      ? searchParams.get("category") ?? "ทั้งหมด"
+      : "ทั้งหมด"
+  );
   const [search, setSearch] = useState("");
   const [favorites, setFavorites] = useState<number[]>([]);
   const [selected, setSelected] = useState<Place | null>(null);
+
+  function navigate(nextPage: string, nextCategory = "ทั้งหมด") {
+    const params = new URLSearchParams();
+    if (nextPage !== "หน้าหลัก") {
+      params.set("page", nextPage);
+    }
+    if (nextPage === "สำรวจ" && nextCategory !== "ทั้งหมด") {
+      params.set("category", nextCategory);
+    }
+    const query = params.toString();
+    router.push(query ? `/?${query}` : "/");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
@@ -171,9 +194,9 @@ export default function Home() {
   );
 
   function goExplore(cat = "ทั้งหมด") {
-    setPage("สำรวจ");
     setCategory(cat);
     setSearch("");
+    navigate("สำรวจ", cat);
   }
 
   function Card({ place }: { place: Place }) {
@@ -441,15 +464,15 @@ export default function Home() {
             </div>
 
             <div className="profile-menu">
-              <button onClick={() => setPage("รายการโปรด")}>
+              <button onClick={() => navigate("รายการโปรด")}>
                 ♡ รายการโปรด <span>›</span>
               </button>
 
-              <button onClick={() => setPage("สำรวจ")}>
+              <button onClick={() => navigate("สำรวจ")}>
                 ⌕ สำรวจสถานที่ <span>›</span>
               </button>
 
-              <button onClick={() => setPage("หน้าหลัก")}>
+              <button onClick={() => navigate("หน้าหลัก")}>
                 ⌂ กลับหน้าหลัก <span>›</span>
               </button>
             </div>
@@ -465,7 +488,7 @@ export default function Home() {
             className={
               page === item.name ? "selected" : ""
             }
-            onClick={() => setPage(item.name)}
+            onClick={() => navigate(item.name)}
           >
             <span>{item.icon}</span>
             <small>{item.name}</small>
@@ -1330,5 +1353,13 @@ export default function Home() {
         }
       `}</style>
     </main>
+  );
+}
+
+export default function Home() {
+  return (
+    <Suspense fallback={null}>
+      <HomeContent />
+    </Suspense>
   );
 }
