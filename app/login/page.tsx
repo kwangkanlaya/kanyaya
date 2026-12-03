@@ -66,7 +66,7 @@ function LoginForm() {
         if (error) {
           setErrorMessage(
             error.message.toLowerCase().includes("email rate limit exceeded")
-              ? "Supabase ยังส่งอีเมลยืนยันอยู่ กรุณาปิด Confirm email ที่ Authentication → Providers → Email แล้วรอให้ข้อจำกัดการส่งอีเมลหมดก่อนลองใหม่"
+              ? "Supabase จำกัดการสมัครหรือส่งอีเมลชั่วคราว ตรวจว่า Authentication → Providers → Email ปิด Confirm email แล้วรอให้ rate limit หมดก่อนลองใหม่"
               : error.message,
           );
           return;
@@ -87,7 +87,11 @@ function LoginForm() {
         });
 
         if (error) {
-          setErrorMessage(error.message);
+          setErrorMessage(
+            error.message.toLowerCase().includes("invalid login credentials")
+              ? "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง หากยังสมัครไม่สำเร็จ กรุณาสมัครสมาชิกก่อนเข้าสู่ระบบ"
+              : error.message,
+          );
           return;
         }
       }
