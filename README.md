@@ -46,14 +46,10 @@ so signup can create a session without sending mail. These accounts have no
 email address for password recovery. Usernames are 3-32 letters, numbers,
 periods, underscores, or hyphens; they may start with a letter or number.
 
-Existing email/password accounts can still sign in using the **อีเมลเดิม**
-option, and existing phone accounts can use the phone OTP option.
-
 Run `supabase/migrations/20261203104500_places_and_favorites.sql` in the
 Supabase SQL Editor to create and seed the `places` and `favorites` tables with
 row-level security enabled. Add the local and deployed `/auth/callback` URLs to
-Supabase Auth's allowed redirect URLs only if email confirmation is enabled for
-existing email-based accounts.
+Supabase Auth's allowed redirect URLs only if email confirmation is enabled.
 
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
