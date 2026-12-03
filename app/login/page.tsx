@@ -1,0 +1,139 @@
+"use client";
+
+import { FormEvent, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { createClient } from "../client";
+
+export default function LoginPage() {
+  const router = useRouter();
+  const supabase = useMemo(() => createClient(), []);
+  const [mode, setMode] = useState<"login" | "signup">("login");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [errorMessage, setErrorMessage] = useState("");
+  const [notice, setNotice] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setErrorMessage("");
+    setNotice("");
+    setSubmitting(true);
+
+    try {
+      if (mode === "signup") {
+        const { data, error } = await supabase.auth.signUp({
+          email: email.trim(),
+          password,
+        });
+
+        if (error) {
+          setErrorMessage(error.message);
+        } else if (data.session) {
+          router.replace("/");
+          router.refresh();
+        } else {
+          setNotice("สมัครสมาชิกแล้ว กรุณาตรวจสอบอีเมลเพื่อยืนยันบัญชี");
+        }
+        return;
+      }
+
+      const { error } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      });
+
+      if (error) {
+        setErrorMessage(error.message);
+        return;
+      }
+
+      router.replace("/");
+      router.refresh();
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : "เกิดข้อผิดพลาด กรุณาลองอีกครั้ง",
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  function changeMode(nextMode: "login" | "signup") {
+    setMode(nextMode);
+    setErrorMessage("");
+    setNotice("");
+  }
+
+  return (
+    <main className="auth-screen">
+      <section className="auth-card">
+        <p className="auth-brand">SUKHOTHAI TRAVEL GUIDE</p>
+        <h1>{mode === "login" ? "เข้าสู่ระบบ" : "สมัครสมาชิก"}</h1>
+        <p className="auth-description">
+          {mode === "login"
+            ? "เข้าสู่ระบบเพื่อเริ่มต้นเดินทางสำรวจสุโขทัย"
+            : "สร้างบัญชีเพื่อใช้งานคู่มือท่องเที่ยวสุโขทัย"}
+        </p>
+
+        <form className="auth-form" onSubmit={handleSubmit}>
+          <label className="auth-field" htmlFor="email">
+            อีเมล
+            <input
+              id="email"
+              type="email"
+              autoComplete="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              required
+            />
+          </label>
+
+          <label className="auth-field" htmlFor="password">
+            รหัสผ่าน
+            <input
+              id="password"
+              type="password"
+              autoComplete={
+                mode === "login" ? "current-password" : "new-password"
+              }
+              minLength={6}
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              required
+            />
+          </label>
+
+          <button className="auth-submit" type="submit" disabled={submitting}>
+            {submitting
+              ? "กำลังดำเนินการ..."
+              : mode === "login"
+                ? "เข้าสู่ระบบ"
+                : "สมัครสมาชิก"}
+          </button>
+        </form>
+
+        {errorMessage && (
+          <p className="auth-error" role="alert">
+            {errorMessage}
+          </p>
+        )}
+        {notice && (
+          <p className="auth-notice" role="status">
+            {notice}
+          </p>
+        )}
+
+        <button
+          className="auth-switch"
+          type="button"
+          onClick={() => changeMode(mode === "login" ? "signup" : "login")}
+        >
+          {mode === "login"
+            ? "ยังไม่มีบัญชี? สมัครสมาชิก"
+            : "มีบัญชีแล้ว? เข้าสู่ระบบ"}
+        </button>
+      </section>
+    </main>
+  );
+}

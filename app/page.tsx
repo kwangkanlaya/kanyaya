@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { createClient } from "./client";
 
 type Place = {
   id: number;
@@ -112,6 +113,7 @@ const navigation = [
 function HomeContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const supabase = useMemo(() => createClient(), []);
   const pageParam = searchParams.get("page");
   const page = navigation.some((item) => item.name === pageParam)
     ? pageParam
@@ -123,6 +125,8 @@ function HomeContent() {
   const [search, setSearch] = useState("");
   const [favorites, setFavorites] = useState<number[]>([]);
   const [selected, setSelected] = useState<Place | null>(null);
+  const [userEmail, setUserEmail] = useState("");
+  const [accountError, setAccountError] = useState("");
 
   function navigate(nextPage: string, nextCategory = "ทั้งหมด") {
     const params = new URLSearchParams();
@@ -167,6 +171,27 @@ function HomeContent() {
     return () => cancelAnimationFrame(frame);
   }, []);
 
+  useEffect(() => {
+    let active = true;
+
+    async function loadUser() {
+      const { data, error } = await supabase.auth.getUser();
+      if (!active) {
+        return;
+      }
+      if (error) {
+        setAccountError(error.message);
+        return;
+      }
+      setUserEmail(data.user?.email ?? "");
+    }
+
+    void loadUser();
+    return () => {
+      active = false;
+    };
+  }, [supabase]);
+
   function toggleFavorite(id: number) {
     setFavorites((previous) => {
       const next = previous.includes(id)
@@ -207,6 +232,23 @@ function HomeContent() {
   function goExplore(cat = "ทั้งหมด") {
     setSearch("");
     navigate("สำรวจ", cat);
+  }
+
+  async function signOut() {
+    setAccountError("");
+
+    try {
+      const { error } = await supabase.auth.signOut();
+      if (error) {
+        setAccountError(error.message);
+        return;
+      }
+      router.replace("/login");
+    } catch (error) {
+      setAccountError(
+        error instanceof Error ? error.message : "ออกจากระบบไม่สำเร็จ",
+      );
+    }
   }
 
   function Card({ place }: { place: Place }) {
@@ -460,6 +502,7 @@ function HomeContent() {
             <p>
               ยินดีต้อนรับสู่ Sukhothai Travel Guide
             </p>
+            <p>{userEmail}</p>
 
             <div className="stats">
               <div>
@@ -484,6 +527,14 @@ function HomeContent() {
 
               <button onClick={() => navigate("หน้าหลัก")}>
                 ⌂ กลับหน้าหลัก <span>›</span>
+              </button>
+              {accountError && (
+                <p className="auth-error" role="alert">
+                  {accountError}
+                </p>
+              )}
+              <button onClick={() => void signOut()}>
+                ออกจากระบบ
               </button>
             </div>
           </section>
