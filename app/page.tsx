@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
@@ -117,14 +116,21 @@ export default function Home() {
   const [selected, setSelected] = useState<Place | null>(null);
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem("sukhothai-favorites");
-      if (saved) {
-        setFavorites(JSON.parse(saved));
+    const frame = requestAnimationFrame(() => {
+      try {
+        const saved = localStorage.getItem("sukhothai-favorites");
+        const parsed: unknown = saved ? JSON.parse(saved) : [];
+        setFavorites(
+          Array.isArray(parsed)
+            ? parsed.filter((id): id is number => typeof id === "number")
+            : []
+        );
+      } catch {
+        setFavorites([]);
       }
-    } catch {
-      setFavorites([]);
-    }
+    });
+
+    return () => cancelAnimationFrame(frame);
   }, []);
 
   function toggleFavorite(id: number) {
