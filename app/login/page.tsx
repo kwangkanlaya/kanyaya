@@ -64,10 +64,13 @@ function LoginForm() {
         });
 
         if (error) {
+          const message = error.message.toLowerCase();
           setErrorMessage(
-            error.message.toLowerCase().includes("email rate limit exceeded")
-              ? "Supabase จำกัดการสมัครหรือส่งอีเมลชั่วคราว ตรวจว่า Authentication → Providers → Email ปิด Confirm email แล้วรอให้ rate limit หมดก่อนลองใหม่"
-              : error.message,
+            message.includes("user already registered")
+              ? "ชื่อผู้ใช้นี้มีบัญชีแล้ว กรุณาเข้าสู่ระบบด้วยรหัสผ่านเดิม"
+              : message.includes("email rate limit exceeded")
+                ? "Supabase จำกัดการสมัครหรือส่งอีเมลชั่วคราว ตรวจว่า Authentication → Providers → Email ปิด Confirm email แล้วรอให้ rate limit หมดก่อนลองใหม่"
+                : error.message,
           );
           return;
         }
