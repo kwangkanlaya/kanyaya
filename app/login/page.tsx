@@ -157,7 +157,11 @@ function LoginForm() {
           });
 
           if (error) {
-            setErrorMessage(error.message);
+            setErrorMessage(
+              error.message.toLowerCase().includes("email rate limit exceeded")
+                ? "Supabase ยังส่งอีเมลยืนยันอยู่ กรุณาปิด Confirm email ที่ Authentication → Providers → Email แล้วรอให้ข้อจำกัดการส่งอีเมลหมดก่อนลองใหม่"
+                : error.message,
+            );
             return;
           }
 
