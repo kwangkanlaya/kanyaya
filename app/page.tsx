@@ -3,96 +3,9 @@
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient, isSupabaseConfigured } from "./client";
+import type { PlaceRow } from "./database.types";
 
-type Place = {
-  id: number;
-  name: string;
-  category: string;
-  location: string;
-  rating: string;
-  image: string;
-  description: string;
-};
-
-const places: Place[] = [
-  {
-    id: 1,
-    name: "อุทยานประวัติศาสตร์สุโขทัย",
-    category: "ประวัติศาสตร์",
-    location: "อำเภอเมืองสุโขทัย",
-    rating: "4.9",
-    image:
-      "https://images.unsplash.com/photo-1548013146-72479768bada?w=900",
-    description:
-      "แหล่งมรดกโลกที่รวบรวมโบราณสถานและสถาปัตยกรรมอันงดงามของอาณาจักรสุโขทัย",
-  },
-  {
-    id: 2,
-    name: "วัดศรีชุม",
-    category: "ประวัติศาสตร์",
-    location: "อำเภอเมืองสุโขทัย",
-    rating: "4.8",
-    image:
-      "https://images.unsplash.com/photo-1563492065599-3520f775eeed?w=900",
-    description:
-      "สถานที่ประดิษฐานพระอจนะ พระพุทธรูปองค์ใหญ่ที่มีความสำคัญทางประวัติศาสตร์",
-  },
-  {
-    id: 3,
-    name: "วัดมหาธาตุ",
-    category: "ประวัติศาสตร์",
-    location: "อำเภอเมืองสุโขทัย",
-    rating: "4.9",
-    image:
-      "https://commons.wikimedia.org/wiki/Special:FilePath/Central_temple_of_Wat_Mahathat.jpg?width=900",
-    description:
-      "โบราณสถานสำคัญใจกลางเมืองเก่าสุโขทัย โดดเด่นด้วยเจดีย์และสถาปัตยกรรมโบราณ",
-  },
-  {
-    id: 4,
-    name: "อุทยานแห่งชาติรามคำแหง",
-    category: "ธรรมชาติ",
-    location: "อำเภอคีรีมาศ",
-    rating: "4.8",
-    image:
-      "https://images.unsplash.com/photo-1470770841072-f978cf4d019e?w=900",
-    description:
-      "แหล่งท่องเที่ยวธรรมชาติที่มีภูเขา ป่าไม้ และทิวทัศน์ที่สวยงาม",
-  },
-  {
-    id: 5,
-    name: "กิจกรรมปั่นจักรยานชมเมืองเก่า",
-    category: "กิจกรรม",
-    location: "อุทยานประวัติศาสตร์สุโขทัย",
-    rating: "4.7",
-    image:
-      "https://images.unsplash.com/photo-1541625602330-2277a4c46182?w=900",
-    description:
-      "เพลิดเพลินกับการปั่นจักรยานชมโบราณสถานและบรรยากาศเมืองเก่า",
-  },
-  {
-    id: 6,
-    name: "ที่พักบรรยากาศธรรมชาติ",
-    category: "ที่พัก",
-    location: "จังหวัดสุโขทัย",
-    rating: "4.6",
-    image:
-      "https://images.unsplash.com/photo-1445019980597-93fa8acb246c?w=900",
-    description:
-      "พักผ่อนในบรรยากาศสบาย ๆ พร้อมสัมผัสธรรมชาติระหว่างการเดินทาง",
-  },
-  {
-    id: 7,
-    name: "อาหารพื้นเมืองสุโขทัย",
-    category: "ร้านอาหาร",
-    location: "จังหวัดสุโขทัย",
-    rating: "4.7",
-    image:
-      "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=900",
-    description:
-      "ค้นพบอาหารท้องถิ่นและรสชาติที่เป็นเอกลักษณ์ของจังหวัดสุโขทัย",
-  },
-];
+type Place = PlaceRow;
 
 const categories = [
   { name: "ทั้งหมด", icon: "✦" },
@@ -128,10 +41,16 @@ function HomeContent() {
     ? categoryParam ?? "ทั้งหมด"
     : "ทั้งหมด";
   const [search, setSearch] = useState("");
+  const [places, setPlaces] = useState<Place[]>([]);
   const [favorites, setFavorites] = useState<number[]>([]);
+  const [pendingFavorites, setPendingFavorites] = useState<number[]>([]);
   const [selected, setSelected] = useState<Place | null>(null);
+  const [userId, setUserId] = useState("");
   const [userEmail, setUserEmail] = useState("");
   const [accountError, setAccountError] = useState("");
+  const [dataError, setDataError] = useState("");
+  const [favoriteError, setFavoriteError] = useState("");
+  const [dataLoading, setDataLoading] = useState(true);
 
   function navigate(nextPage: string, nextCategory = "ทั้งหมด") {
     const params = new URLSearchParams();
@@ -159,24 +78,6 @@ function HomeContent() {
   }
 
   useEffect(() => {
-    const frame = requestAnimationFrame(() => {
-      try {
-        const saved = localStorage.getItem("sukhothai-favorites");
-        const parsed: unknown = saved ? JSON.parse(saved) : [];
-        setFavorites(
-          Array.isArray(parsed)
-            ? parsed.filter((id): id is number => typeof id === "number")
-            : []
-        );
-      } catch {
-        setFavorites([]);
-      }
-    });
-
-    return () => cancelAnimationFrame(frame);
-  }, []);
-
-  useEffect(() => {
     const client = supabase;
     if (!client) {
       return;
@@ -184,48 +85,109 @@ function HomeContent() {
 
     let active = true;
 
-    void client.auth
-      .getUser()
-      .then(({ data, error }) => {
-        if (!active) {
-          return;
-        }
-        if (error) {
-          setAccountError(error.message);
-          return;
-        }
-        setUserEmail(data.user?.email ?? "");
-      })
+    async function loadData(client: NonNullable<typeof supabase>) {
+      const { data: userData, error: userError } = await client.auth.getUser();
+      if (!active) {
+        return;
+      }
+      if (userError) {
+        throw userError;
+      }
+      if (!userData.user) {
+        router.replace("/login");
+        return;
+      }
+
+      setUserId(userData.user.id);
+      setUserEmail(userData.user.email ?? "");
+
+      const [placesResult, favoritesResult] = await Promise.all([
+        client
+          .from("places")
+          .select("id, name, category, location, rating, image, description")
+          .order("id"),
+        client
+          .from("favorites")
+          .select("place_id")
+          .eq("user_id", userData.user.id),
+      ]);
+
+      if (!active) {
+        return;
+      }
+      if (placesResult.error) {
+        throw placesResult.error;
+      }
+      if (favoritesResult.error) {
+        throw favoritesResult.error;
+      }
+
+      setPlaces(placesResult.data);
+      setFavorites(favoritesResult.data.map((favorite) => favorite.place_id));
+    }
+
+    void loadData(client)
       .catch((error: unknown) => {
         if (active) {
-          setAccountError(
-            error instanceof Error ? error.message : "โหลดข้อมูลบัญชีไม่สำเร็จ",
+          setDataError(
+            error instanceof Error ? error.message : "โหลดข้อมูลจาก Supabase ไม่สำเร็จ",
           );
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setDataLoading(false);
         }
       });
 
     return () => {
       active = false;
     };
-  }, [supabase]);
+  }, [supabase, router]);
 
-  function toggleFavorite(id: number) {
-    setFavorites((previous) => {
-      const next = previous.includes(id)
-        ? previous.filter((item) => item !== id)
-        : [...previous, id];
+  async function toggleFavorite(id: number) {
+    if (!supabase || !userId) {
+      setFavoriteError("กรุณาเข้าสู่ระบบก่อนบันทึกรายการโปรด");
+      return;
+    }
+    if (pendingFavorites.includes(id)) {
+      return;
+    }
 
-      try {
-        localStorage.setItem(
-          "sukhothai-favorites",
-          JSON.stringify(next)
-        );
-      } catch {
-        console.error("ไม่สามารถบันทึกรายการโปรดได้");
+    const wasSaved = favorites.includes(id);
+    setFavoriteError("");
+    setPendingFavorites((previous) => [...previous, id]);
+
+    try {
+      const result = wasSaved
+        ? await supabase
+            .from("favorites")
+            .delete()
+            .eq("user_id", userId)
+            .eq("place_id", id)
+        : await supabase
+            .from("favorites")
+            .insert({ user_id: userId, place_id: id });
+
+      if (result.error) {
+        setFavoriteError(result.error.message);
+        return;
       }
 
-      return next;
-    });
+      setFavorites((previous) =>
+        wasSaved
+          ? previous.filter((placeId) => placeId !== id)
+          : [...previous, id],
+      );
+    } catch (error) {
+      setFavoriteError(
+        error instanceof Error ? error.message : "บันทึกรายการโปรดไม่สำเร็จ",
+      );
+    } finally {
+      setPendingFavorites((previous) =>
+        previous.filter((placeId) => placeId !== id),
+      );
+    }
   }
 
   const filteredPlaces = useMemo(() => {
@@ -240,7 +202,7 @@ function HomeContent() {
 
       return matchCategory && matchSearch;
     });
-  }, [category, search]);
+  }, [category, places, search]);
 
   const favoritePlaces = places.filter((place) =>
     favorites.includes(place.id)
@@ -290,8 +252,10 @@ function HomeContent() {
 
         <button
           className={`heart ${saved ? "liked" : ""}`}
-          onClick={() => toggleFavorite(place.id)}
-          aria-label="เพิ่มรายการโปรด"
+          onClick={() => void toggleFavorite(place.id)}
+          aria-label={saved ? "นำออกจากรายการโปรด" : "เพิ่มรายการโปรด"}
+          aria-pressed={saved}
+          disabled={dataLoading || !userId || pendingFavorites.includes(place.id)}
         >
           {saved ? "♥" : "♡"}
         </button>
@@ -303,7 +267,7 @@ function HomeContent() {
           <h3>{place.name}</h3>
           <p>📍 {place.location}</p>
           <div className="rating">
-            ★ {place.rating}
+            ★ {place.rating.toFixed(1)}
             <span>แนะนำ</span>
           </div>
         </div>
@@ -332,6 +296,17 @@ function HomeContent() {
             ♧
           </button>
         </header>
+
+        {dataError && (
+          <p className="auth-error" role="alert">
+            โหลดข้อมูลจาก Supabase ไม่สำเร็จ: {dataError}
+          </p>
+        )}
+        {favoriteError && (
+          <p className="auth-error" role="alert">
+            บันทึกรายการโปรดไม่สำเร็จ: {favoriteError}
+          </p>
+        )}
 
         {/* HOME */}
         {page === "หน้าหลัก" && (
@@ -392,9 +367,13 @@ function HomeContent() {
               </div>
 
               <div className="horizontal">
-                {places.slice(0, 4).map((place) => (
-                  <Card key={place.id} place={place} />
-                ))}
+                {dataLoading ? (
+                  <div className="empty">กำลังโหลดข้อมูลสถานที่...</div>
+                ) : dataError ? null : (
+                  places.slice(0, 4).map((place) => (
+                    <Card key={place.id} place={place} />
+                  ))
+                )}
               </div>
             </section>
 
@@ -456,7 +435,9 @@ function HomeContent() {
             </div>
 
             <div className="place-list">
-              {filteredPlaces.length > 0 ? (
+              {dataLoading ? (
+                <div className="empty">กำลังโหลดข้อมูลสถานที่...</div>
+              ) : dataError ? null : filteredPlaces.length > 0 ? (
                 filteredPlaces.map((place) => (
                   <Card key={place.id} place={place} />
                 ))
@@ -495,7 +476,9 @@ function HomeContent() {
             </div>
 
             <div className="place-list">
-              {favoritePlaces.length ? (
+              {dataLoading ? (
+                <div className="empty">กำลังโหลดรายการโปรด...</div>
+              ) : dataError ? null : favoritePlaces.length ? (
                 favoritePlaces.map((place) => (
                   <Card key={place.id} place={place} />
                 ))
@@ -528,12 +511,12 @@ function HomeContent() {
 
             <div className="stats">
               <div>
-                <strong>{favorites.length}</strong>
+                <strong>{dataLoading ? "…" : favorites.length}</strong>
                 <span>รายการโปรด</span>
               </div>
 
               <div>
-                <strong>{places.length}</strong>
+                <strong>{dataLoading ? "…" : places.length}</strong>
                 <span>สถานที่แนะนำ</span>
               </div>
             </div>
@@ -616,7 +599,12 @@ function HomeContent() {
 
               <button
                 className="save-button"
-                onClick={() => toggleFavorite(selected.id)}
+                onClick={() => void toggleFavorite(selected.id)}
+                disabled={
+                  dataLoading ||
+                  !userId ||
+                  pendingFavorites.includes(selected.id)
+                }
               >
                 {favorites.includes(selected.id)
                   ? "♥ บันทึกรายการโปรดแล้ว"

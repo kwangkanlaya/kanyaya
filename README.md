@@ -37,6 +37,11 @@ environment you deploy, then redeploy. Use values from the same Supabase project
 For local development, define them in the project-root `.env.local` file.
 Never put the Supabase service-role key in the browser.
 
+Run `supabase/migrations/20261203104500_places_and_favorites.sql` in the
+Supabase SQL Editor to create and seed the `places` and `favorites` tables with
+row-level security enabled. Add the local and deployed `/auth/callback` URLs to
+Supabase Auth's allowed redirect URLs if email confirmation is enabled.
+
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.

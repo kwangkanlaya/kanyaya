@@ -4,9 +4,11 @@ import { createClient } from "./app/middleware";
 export async function proxy(request: NextRequest) {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  const isLoginPage = request.nextUrl.pathname === "/login";
+  const isAuthCallback = request.nextUrl.pathname === "/auth/callback";
 
   if (!supabaseUrl || !supabaseKey) {
-    if (request.nextUrl.pathname === "/login") {
+    if (isLoginPage) {
       return NextResponse.next();
     }
     return NextResponse.redirect(new URL("/login", request.url));
@@ -19,10 +21,9 @@ export async function proxy(request: NextRequest) {
     throw error;
   }
 
-  const isLoginPage = request.nextUrl.pathname === "/login";
   const isAuthenticated = Boolean(data?.claims);
 
-  if (!isAuthenticated && !isLoginPage) {
+  if (!isAuthenticated && !isLoginPage && !isAuthCallback) {
     const response = NextResponse.redirect(new URL("/login", request.url));
     supabaseResponse.cookies
       .getAll()

@@ -1,11 +1,12 @@
 "use client";
 
-import { FormEvent, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { FormEvent, Suspense, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { createClient, isSupabaseConfigured } from "../client";
 
-export default function LoginPage() {
+function LoginForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const supabase = useMemo(() => {
     if (typeof window === "undefined" || !isSupabaseConfigured) {
       return null;
@@ -36,6 +37,12 @@ export default function LoginPage() {
         const { data, error } = await supabase.auth.signUp({
           email: email.trim(),
           password,
+          options: {
+            emailRedirectTo: new URL(
+              "/auth/callback",
+              window.location.origin,
+            ).toString(),
+          },
         });
 
         if (error) {
@@ -141,6 +148,11 @@ export default function LoginPage() {
             {errorMessage}
           </p>
         )}
+        {searchParams.get("authError") === "confirmation" && (
+          <p className="auth-error" role="alert">
+            ยืนยันอีเมลไม่สำเร็จ กรุณาสมัครสมาชิกอีกครั้งหรือติดต่อผู้ดูแลระบบ
+          </p>
+        )}
         {notice && (
           <p className="auth-notice" role="status">
             {notice}
@@ -158,5 +170,13 @@ export default function LoginPage() {
         </button>
       </section>
     </main>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<main className="auth-screen">กำลังโหลด...</main>}>
+      <LoginForm />
+    </Suspense>
   );
 }
