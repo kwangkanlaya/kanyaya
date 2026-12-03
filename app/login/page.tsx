@@ -4,7 +4,23 @@ import { Suspense, useMemo, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient, isSupabaseConfigured } from "../client";
 
-type LoginMethod = "phone" | "email";
+type LoginMethod = "username" | "phone" | "email";
+
+const USERNAME_AUTH_DOMAIN = "users.kanyaya.invalid";
+
+function normalizeUsername(value: string) {
+  const username = value.trim().normalize("NFKC").toLowerCase();
+  return /^[\p{L}\p{N}][\p{L}\p{N}._-]{2,31}$/u.test(username)
+    ? username
+    : null;
+}
+
+function usernameAuthEmail(username: string) {
+  const identifier = Array.from(new TextEncoder().encode(username), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+  return `${identifier}@${USERNAME_AUTH_DOMAIN}`;
+}
 
 function normalizePhoneNumber(value: string) {
   const phone = value.trim().replace(/[\s()-]/g, "");
@@ -30,7 +46,8 @@ function LoginForm() {
     return createClient();
   }, []);
   const [mode, setMode] = useState<"login" | "signup">("login");
-  const [loginMethod, setLoginMethod] = useState<LoginMethod>("phone");
+  const [loginMethod, setLoginMethod] = useState<LoginMethod>("username");
+  const [username, setUsername] = useState("");
   const [phone, setPhone] = useState("");
   const [otp, setOtp] = useState("");
   const [otpSent, setOtpSent] = useState(false);
@@ -39,7 +56,8 @@ function LoginForm() {
   const [errorMessage, setErrorMessage] = useState("");
   const [notice, setNotice] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const usesPhoneAuth = mode === "signup" || loginMethod === "phone";
+  const usesUsernameAuth = mode === "signup" || loginMethod === "username";
+  const usesPhoneAuth = mode === "login" && loginMethod === "phone";
 
   async function sendPhoneOtp() {
     setErrorMessage("");
@@ -63,7 +81,7 @@ function LoginForm() {
       const { error } = await supabase.auth.signInWithOtp({
         phone: normalizedPhone,
         options: {
-          shouldCreateUser: mode === "signup",
+          shouldCreateUser: false,
         },
       });
 
@@ -75,11 +93,7 @@ function LoginForm() {
       setPhone(normalizedPhone);
       setOtp("");
       setOtpSent(true);
-      setNotice(
-        mode === "signup"
-          ? "ส่งรหัสยืนยันทาง SMS แล้ว กรุณากรอกรหัสเพื่อสร้างบัญชี"
-          : "หากเบอร์นี้มีบัญชี ระบบจะส่งรหัสยืนยันทาง SMS",
-      );
+      setNotice("หากเบอร์นี้มีบัญชี ระบบจะส่งรหัสยืนยันทาง SMS");
     } catch (error) {
       setErrorMessage(
         error instanceof Error ? error.message : "ส่งรหัสยืนยันไม่สำเร็จ",
@@ -124,6 +138,48 @@ function LoginForm() {
           setErrorMessage(error.message);
           return;
         }
+      } else if (usesUsernameAuth) {
+        const normalizedUsername = normalizeUsername(username);
+        if (!normalizedUsername) {
+          setErrorMessage(
+            "ชื่อผู้ใช้ต้องมี 3-32 ตัวอักษร และเริ่มด้วยตัวอักษรหรือตัวเลข",
+          );
+          return;
+        }
+
+        if (mode === "signup") {
+          const { data, error } = await supabase.auth.signUp({
+            email: usernameAuthEmail(normalizedUsername),
+            password,
+            options: {
+              data: { username: normalizedUsername },
+            },
+          });
+
+          if (error) {
+            setErrorMessage(error.message);
+            return;
+          }
+
+          if (!data.session) {
+            setErrorMessage(
+              data.user?.identities?.length === 0
+                ? "ชื่อผู้ใช้นี้มีบัญชีแล้ว กรุณาเข้าสู่ระบบ"
+                : "Supabase ยังเปิดการยืนยันอีเมลอยู่ กรุณาปิด Confirm email ก่อนสมัครด้วยชื่อผู้ใช้",
+            );
+            return;
+          }
+        } else {
+          const { error } = await supabase.auth.signInWithPassword({
+            email: usernameAuthEmail(normalizedUsername),
+            password,
+          });
+
+          if (error) {
+            setErrorMessage(error.message);
+            return;
+          }
+        }
       } else {
         const { error } = await supabase.auth.signInWithPassword({
           email: email.trim(),
@@ -152,7 +208,7 @@ function LoginForm() {
   function changeMode(nextMode: "login" | "signup") {
     setMode(nextMode);
     if (nextMode === "signup") {
-      setLoginMethod("phone");
+      setLoginMethod("username");
     }
     setOtpSent(false);
     setOtp("");
@@ -176,7 +232,7 @@ function LoginForm() {
         <p className="auth-description">
           {mode === "login"
             ? "เข้าสู่ระบบเพื่อเริ่มต้นเดินทางสำรวจสุโขทัย"
-            : "สมัครด้วยเบอร์โทรศัพท์ ไม่ต้องใช้อีเมล"}
+            : "สร้างบัญชีด้วยชื่อผู้ใช้และรหัสผ่าน ไม่ต้องใช้อีเมล"}
         </p>
 
         {!isSupabaseConfigured && (
@@ -191,11 +247,19 @@ function LoginForm() {
           <div className="auth-method-switch" aria-label="วิธีเข้าสู่ระบบ">
             <button
               type="button"
+              aria-pressed={loginMethod === "username"}
+              className={loginMethod === "username" ? "active" : ""}
+              onClick={() => changeLoginMethod("username")}
+            >
+              ชื่อผู้ใช้
+            </button>
+            <button
+              type="button"
               aria-pressed={loginMethod === "phone"}
               className={loginMethod === "phone" ? "active" : ""}
               onClick={() => changeLoginMethod("phone")}
             >
-              เบอร์โทรศัพท์
+              เบอร์โทร
             </button>
             <button
               type="button"
@@ -209,7 +273,39 @@ function LoginForm() {
         )}
 
         <form className="auth-form" onSubmit={handleSubmit}>
-          {usesPhoneAuth ? (
+          {usesUsernameAuth ? (
+            <>
+              <label className="auth-field" htmlFor="username">
+                ชื่อผู้ใช้
+                <input
+                  id="username"
+                  type="text"
+                  autoComplete="username"
+                  minLength={3}
+                  maxLength={32}
+                  placeholder="3-32 ตัวอักษร"
+                  value={username}
+                  onChange={(event) => setUsername(event.target.value)}
+                  required
+                />
+              </label>
+
+              <label className="auth-field" htmlFor="password">
+                รหัสผ่าน
+                <input
+                  id="password"
+                  type="password"
+                  autoComplete={
+                    mode === "signup" ? "new-password" : "current-password"
+                  }
+                  minLength={mode === "signup" ? 6 : undefined}
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  required
+                />
+              </label>
+            </>
+          ) : usesPhoneAuth ? (
             <>
               <label className="auth-field" htmlFor="phone">
                 เบอร์โทรศัพท์
@@ -282,10 +378,10 @@ function LoginForm() {
               : usesPhoneAuth
                 ? otpSent
                   ? "ยืนยันรหัส OTP"
-                  : mode === "signup"
-                    ? "ส่งรหัสเพื่อสมัครสมาชิก"
-                    : "ส่งรหัสเข้าสู่ระบบ"
-                : "เข้าสู่ระบบ"}
+                  : "ส่งรหัสเข้าสู่ระบบ"
+                : mode === "signup"
+                  ? "สมัครสมาชิก"
+                  : "เข้าสู่ระบบ"}
           </button>
         </form>
 
@@ -323,7 +419,7 @@ function LoginForm() {
           disabled={submitting}
         >
           {mode === "login"
-            ? "ยังไม่มีบัญชี? สมัครด้วยเบอร์โทร"
+            ? "ยังไม่มีบัญชี? สมัครด้วยชื่อผู้ใช้"
             : "มีบัญชีแล้ว? เข้าสู่ระบบ"}
         </button>
       </section>

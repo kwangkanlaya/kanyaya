@@ -37,11 +37,17 @@ environment you deploy, then redeploy. Use values from the same Supabase project
 For local development, define them in the project-root `.env.local` file.
 Never put the Supabase service-role key in the browser.
 
-New accounts use a phone number and SMS one-time code instead of email. In the
-Supabase Dashboard, enable Phone authentication and configure an SMS provider
-and message template before testing signup. Enter Thai phone numbers starting
-with `0` or international numbers in E.164 format (for example, `+66812345678`).
-Existing email/password accounts can still sign in using the **อีเมลเดิม** option.
+New accounts use a username and password. Supabase Auth does not natively
+support username/password, so the app maps each normalized username to a
+non-deliverable internal email address and lets Supabase handle password
+verification. In the Supabase Dashboard, enable the Email provider and turn
+off email confirmation (**Authentication → Providers → Email → Confirm email**)
+so signup can create a session without sending mail. These accounts have no
+email address for password recovery. Usernames are 3-32 letters, numbers,
+periods, underscores, or hyphens; they may start with a letter or number.
+
+Existing email/password accounts can still sign in using the **อีเมลเดิม**
+option, and existing phone accounts can use the phone OTP option.
 
 Run `supabase/migrations/20261203104500_places_and_favorites.sql` in the
 Supabase SQL Editor to create and seed the `places` and `favorites` tables with
