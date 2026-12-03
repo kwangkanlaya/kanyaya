@@ -126,7 +126,7 @@ function HomeContent() {
   const [pendingFavorites, setPendingFavorites] = useState<number[]>([]);
   const [selected, setSelected] = useState<Place | null>(null);
   const [userId, setUserId] = useState("");
-  const [userEmail, setUserEmail] = useState("");
+  const [userContact, setUserContact] = useState("");
   const [accountError, setAccountError] = useState("");
   const [dataError, setDataError] = useState("");
   const [favoriteError, setFavoriteError] = useState("");
@@ -186,7 +186,7 @@ function HomeContent() {
       }
 
       setUserId(userData.user.id);
-      setUserEmail(userData.user.email ?? "");
+      setUserContact(userData.user.phone ?? userData.user.email ?? "");
 
       const [placesResult, favoritesResult] = await Promise.all([
         client
@@ -600,7 +600,7 @@ function HomeContent() {
             <p>
               ยินดีต้อนรับสู่ Sukhothai Travel Guide
             </p>
-            <p>{userEmail}</p>
+            <p>{userContact}</p>
 
             <div className="stats">
               <div>

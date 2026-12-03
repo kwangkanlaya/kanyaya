@@ -37,10 +37,17 @@ environment you deploy, then redeploy. Use values from the same Supabase project
 For local development, define them in the project-root `.env.local` file.
 Never put the Supabase service-role key in the browser.
 
+New accounts use a phone number and SMS one-time code instead of email. In the
+Supabase Dashboard, enable Phone authentication and configure an SMS provider
+and message template before testing signup. Enter Thai phone numbers starting
+with `0` or international numbers in E.164 format (for example, `+66812345678`).
+Existing email/password accounts can still sign in using the **อีเมลเดิม** option.
+
 Run `supabase/migrations/20261203104500_places_and_favorites.sql` in the
 Supabase SQL Editor to create and seed the `places` and `favorites` tables with
 row-level security enabled. Add the local and deployed `/auth/callback` URLs to
-Supabase Auth's allowed redirect URLs if email confirmation is enabled.
+Supabase Auth's allowed redirect URLs only if email confirmation is enabled for
+existing email-based accounts.
 
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
